@@ -1,6 +1,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <langinfo.h>
+#include <optional>
 #include <ranges>
 #include <stdio.h>
 #include <string.h>
