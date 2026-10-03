@@ -215,6 +215,8 @@ static_assert(sizeof(Tcb) - offsetof(Tcb, dtvPointers) == 112);
 static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) == 0x2C);
 #elif defined(__loongarch64)
 static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) == 88);
+// options/rtld/loongarch64/runtime.S uses the offset of dtvPointers.
+static_assert(sizeof(Tcb) - offsetof(Tcb, dtvPointers) == 112);
 #else
 #error "Missing architecture specific code."
 #endif

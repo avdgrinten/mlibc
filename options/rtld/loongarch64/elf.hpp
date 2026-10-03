@@ -40,7 +40,7 @@ using elf_vernaux = Elf64_Vernaux;
 #define R_TLS_DTPREL R_LARCH_TLS_DTPREL64
 #define R_TLS_TPREL R_LARCH_TLS_TPREL64
 // #define R_TLS_TPREL_NEG
-// There appears to be no R_TLSDESC-equivalent
+#define R_TLSDESC R_LARCH_TLS_DESC64
 
 struct ifunc_arg {
 	unsigned long _size;

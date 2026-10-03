@@ -37,17 +37,17 @@ rtld_test_cases = [
 	'interpose',
 ]
 
-if host_machine.cpu_family() in ['x86', 'x86_64', 'aarch64', 'riscv64']
+if host_machine.cpu_family() != 'm68k'
 	rtld_test_cases += [
 		'tlsdesc',
 	]
-endif
 
-if ifuncs_supported and host_machine.cpu_family() != 'm68k'
-	rtld_test_cases += [
-		'ifunc',
-		'ifunc-dlopen',
-	]
+	if ifuncs_supported
+		rtld_test_cases += [
+			'ifunc',
+			'ifunc-dlopen',
+		]
+	endif
 endif
 
 host_libc_rtld_nosan_test_cases = [
