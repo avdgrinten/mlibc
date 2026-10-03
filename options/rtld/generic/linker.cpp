@@ -2360,8 +2360,7 @@ void Loader::_processRelocations(Relocation &rel) {
 		rel.relocate(off);
 	} break;
 #endif
-// TODO: TLSDESC relocations aren't aarch64/x86 specific, but require an assembly implementation
-// of the resolver functions
+
 #if defined(R_TLSDESC)
 		case R_TLSDESC: {
 			size_t symValue = 0;

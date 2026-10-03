@@ -37,7 +37,7 @@ rtld_test_cases = [
 	'interpose',
 ]
 
-if host_machine.cpu_family() in ['x86', 'x86_64', 'aarch64']
+if host_machine.cpu_family() in ['x86', 'x86_64', 'aarch64', 'riscv64']
 	rtld_test_cases += [
 		'tlsdesc',
 	]

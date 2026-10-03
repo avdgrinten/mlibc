@@ -334,7 +334,7 @@ enum {
 	R_RISCV_TLS_DTPREL64 = 9,
 	R_RISCV_TLS_TPREL32 = 10,
 	R_RISCV_TLS_TPREL64 = 11,
-	R_RISCV_TLSDESC = 12, /* currently a draft but looking good */
+	R_RISCV_TLSDESC = 12,
 	R_RISCV_IRELATIVE = 58
 };
 
