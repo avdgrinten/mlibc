@@ -1,6 +1,7 @@
 #include "mlibc-asm/helpers.h"
 
 PROC_START(_start)
+.cfi_undefined 24 /* return address */
 	jbsr relocateSelf@PLTPC
 
 	move.l %sp, -(%sp)
