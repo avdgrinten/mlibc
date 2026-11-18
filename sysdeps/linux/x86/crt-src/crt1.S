@@ -1,12 +1,11 @@
-.section .text
-.global _start
+#include "mlibc-asm/helpers.h"
 
-.type _start, %function
+.section .text
+
 .type main, %function
 .type __mlibc_entry, %function
 
-.cfi_startproc
-_start:
+PROC_START(_start)
 .cfi_undefined eip
 	xor %ebp, %ebp
 	mov %esp, %ecx
@@ -20,6 +19,6 @@ _start:
 	push %ecx
 	call __mlibc_entry
 	ud2
-.cfi_endproc
+PROC_END(_start)
 
-.section .note.GNU-stack,"",%progbits
+GNU_STACK_NOTE()

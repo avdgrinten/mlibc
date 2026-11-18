@@ -1,9 +1,9 @@
+#include "mlibc-asm/helpers.h"
+
 .section .text
-.global __mlibc_do_asm_cp_syscall
 .global __mlibc_syscall_begin
 .global __mlibc_syscall_end
-.type __mlibc_do_asm_cp_syscall, "function"
-__mlibc_do_asm_cp_syscall:
+PROC_START(__mlibc_do_asm_cp_syscall)
 	sd a7, -8(sp)
 	mv a7, a0
 	mv a0, a1
@@ -18,13 +18,14 @@ __mlibc_syscall_begin:
 	// tcbCancelEnableBit && tcbCancelTriggerBit
 	li t1, (1 << 0) | (1 << 2)
 	and t0, t0, t1
-	beq t0, t1, cancel
+	beq t0, t1, LABEL(cancel)
 	ecall
 __mlibc_syscall_end:
 	ret
 
-cancel:
-	call __mlibc_do_cancel
+LABEL(cancel):
+	tail __mlibc_do_cancel
 	unimp
-.section .note.GNU-stack,"",%progbits
+PROC_END(__mlibc_do_asm_cp_syscall)
 
+GNU_STACK_NOTE()

@@ -1,19 +1,23 @@
+#include "mlibc-asm/helpers.h"
+#include "syscallnos.h"
+
 .section .text
 
-.global __mlibc_signal_restore
-.type __mlibc_signal_restore, @function
-__mlibc_signal_restore:
-	move.l (%sp)+, %d1
-	move.l #119, %d0
+// The kernel computes the signal frame from the user stack pointer, assuming that
+// only the return address (pretcode) has been popped, so nothing else may be popped here.
+// Note that current m68k kernels ignore sa_restorer and always return through an
+// on-stack trampoline; these are kept so that the restorer is correct if it is used.
+
+PROC_START_NOCFI(__mlibc_signal_restore)
+	moveq #__NR_sigreturn, %d0
 	trap #0
 	illegal
+PROC_END_NOCFI(__mlibc_signal_restore)
 
-.global __mlibc_signal_restore_rt
-.type __mlibc_signal_restore_rt, @function
-__mlibc_signal_restore_rt:
-	move.l (%sp)+, %d1
-	move.l #173, %d0
+PROC_START_NOCFI(__mlibc_signal_restore_rt)
+	move.l #__NR_rt_sigreturn, %d0
 	trap #0
 	illegal
+PROC_END_NOCFI(__mlibc_signal_restore_rt)
 
-.section .note.GNU-stack,"",%progbits
+GNU_STACK_NOTE()

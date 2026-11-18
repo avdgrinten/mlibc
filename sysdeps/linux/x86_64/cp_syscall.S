@@ -1,10 +1,10 @@
+#include "mlibc-asm/helpers.h"
 
 .section .text
-.global __mlibc_do_asm_cp_syscall
 .global __mlibc_syscall_begin
 .global __mlibc_syscall_end
-.type __mlibc_do_asm_cp_syscall, "function"
-__mlibc_do_asm_cp_syscall:
+
+PROC_START(__mlibc_do_asm_cp_syscall)
 	mov %rdi, %rax
 	mov %rsi, %rdi
 	mov %rdx, %rsi
@@ -17,15 +17,22 @@ __mlibc_syscall_begin:
 	/* tcbCancelEnableBit && tcbCancelTriggerBit */
 	and $((1 << 0) | (1 << 2)), %r11
 	cmp $((1 << 0) | (1 << 2)), %r11
-	je cancel
+	je LABEL(cancel)
 	syscall
 __mlibc_syscall_end:
 	ret
 
-cancel:
+LABEL(cancel):
+	/* Set up a frame pointer so that the CFI stays valid after realigning. */
+	push %rbp
+	.cfi_adjust_cfa_offset 8
+	.cfi_rel_offset rbp, 0
+	mov %rsp, %rbp
+	.cfi_def_cfa_register rbp
 	/* align the stack as required by SysV ABI. */
 	and $-16, %rsp
 	call __mlibc_do_cancel
 	hlt
-.section .note.GNU-stack,"",%progbits
+PROC_END(__mlibc_do_asm_cp_syscall)
 
+GNU_STACK_NOTE()

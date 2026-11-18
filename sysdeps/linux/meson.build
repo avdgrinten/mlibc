@@ -122,9 +122,11 @@ if not no_headers
 endif
 
 if not headers_only
+	options_internal_inc = ['-I' + (meson.project_source_root() / 'options/internal/include')]
+
 	crt = custom_target('crt1',
 		build_by_default: true,
-		command: c_compiler.cmd_array() + freestanding_hdrs_args + ['-c', '-o', '@OUTPUT@', '@INPUT@'],
+		command: c_compiler.cmd_array() + freestanding_hdrs_args + options_internal_inc + ['-c', '-o', '@OUTPUT@', '@INPUT@'],
 		input: host_machine.cpu_family() / 'crt-src/crt1.S',
 		output: 'crt1.o',
 		install: true,
@@ -133,7 +135,7 @@ if not headers_only
 
 	crt_pie = custom_target('Scrt1',
 		build_by_default: true,
-		command: c_compiler.cmd_array() + freestanding_hdrs_args + ['-fPIE', '-c', '-o', '@OUTPUT@', '@INPUT@'],
+		command: c_compiler.cmd_array() + freestanding_hdrs_args + options_internal_inc + ['-fPIE', '-c', '-o', '@OUTPUT@', '@INPUT@'],
 		input: host_machine.cpu_family() / 'crt-src/Scrt1.S',
 		output: 'Scrt1.o',
 		install: true,

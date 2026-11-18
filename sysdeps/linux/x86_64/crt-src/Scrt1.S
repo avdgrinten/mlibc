@@ -1,8 +1,11 @@
+#include "mlibc-asm/helpers.h"
+
 .section .text
-.global _start
-_start:
+PROC_START(_start)
+	.cfi_undefined rip
 	mov %rsp, %rdi
 	lea main(%rip), %rsi
 	call __mlibc_entry
-.section .note.GNU-stack,"",%progbits
+PROC_END(_start)
 
+GNU_STACK_NOTE()

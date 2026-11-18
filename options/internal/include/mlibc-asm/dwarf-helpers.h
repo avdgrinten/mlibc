@@ -76,7 +76,20 @@
 #define DWARF_REG_FCW 65
 #define DWARF_REG_FSW 66
 
-#endif // defined(__x86_64__)
+#elif defined(__i386__)
+
+#define DWARF_REG_EAX 0
+#define DWARF_REG_ECX 1
+#define DWARF_REG_EDX 2
+#define DWARF_REG_EBX 3
+#define DWARF_REG_ESP 4
+#define DWARF_REG_EBP 5
+#define DWARF_REG_ESI 6
+#define DWARF_REG_EDI 7
+#define DWARF_REG_RETURN_ADDRESS 8
+#define DWARF_REG_EFLAGS 9
+
+#endif
 
 #if defined(__ASSEMBLER__)
 
@@ -107,7 +120,14 @@
 	.endif
 .endm
 
+.macro cfi_check_breg reg
+	.if (\reg) < 0 || (\reg) > 31
+		.error "DW_OP_breg<n> only supports registers 0-31 (\reg)"
+	.endif
+.endm
+
 .macro cfi_set_cfa_to_ptr_with_offset target_reg, offset
+	cfi_check_breg \target_reg
 	.cfi_escape DW_CFA_def_cfa_expression
 	cfi_emit_uleb128 (1 + DWARF_SLEB128_14BIT_SIZE(\offset) + 1)
 	.cfi_escape DW_OP_breg0 + (\target_reg)
@@ -117,6 +137,7 @@
 
 // Set previous value of the register 'target_reg' to (context_reg + offset)
 .macro cfi_set_prev_reg_value target_reg, context_reg, offset
+	cfi_check_breg \context_reg
 	.cfi_escape DW_CFA_expression
 	cfi_emit_uleb128 (\target_reg)
 	cfi_emit_uleb128 (1 + DWARF_SLEB128_14BIT_SIZE(\offset))

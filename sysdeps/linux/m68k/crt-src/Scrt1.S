@@ -1,16 +1,18 @@
-.section .text
-.global _start
+#include "mlibc-asm/helpers.h"
 
-.type _start, %function
+.section .text
+
 .type main, %function
 .type __mlibc_entry, %function
 
-_start:
+PROC_START(_start)
+	.cfi_undefined 24 /* return address */
 	suba.l %fp, %fp
 	move.l %sp, %d0
 	lea _GLOBAL_OFFSET_TABLE_@GOTPC (%pc), %a5
 	move.l main@GOT(%a5), -(%sp)
 	move.l %d0, -(%sp)
 	jbsr __mlibc_entry@PLTPC
+PROC_END(_start)
 
-.section .note.GNU-stack,"",%progbits
+GNU_STACK_NOTE()
