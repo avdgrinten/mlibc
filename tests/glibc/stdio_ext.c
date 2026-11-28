@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdio_ext.h>
 #include <string.h>
+#include <unistd.h>
 
 static void test_access_modes(void) {
 	int readable = __freadable(stdin);
@@ -129,9 +130,38 @@ static void test_locking(void) {
 	fclose(f);
 }
 
+static void test_flushlbf(void) {
+	FILE *f = tmpfile();
+	assert(f != NULL);
+	setvbuf(f, NULL, _IOLBF, 0);
+
+	fputs("abc", f);
+	size_t pending = __fpending(f);
+	assert(pending == 3);
+
+	_flushlbf();
+	pending = __fpending(f);
+	assert(pending == 0);
+
+	// Streams that are being read are left alone, so the read-ahead is kept.
+	rewind(f);
+	int c = fgetc(f);
+	assert(c == 'a');
+	off_t pos = lseek(fileno(f), 0, SEEK_CUR);
+	assert(pos == 3);
+	_flushlbf();
+	pos = lseek(fileno(f), 0, SEEK_CUR);
+	assert(pos == 3);
+	c = fgetc(f);
+	assert(c == 'b');
+
+	fclose(f);
+}
+
 int main() {
 	test_access_modes();
 	test_locking();
+	test_flushlbf();
 
 	FILE *f = fopen("/dev/zero", "r");
 	assert(f != NULL);
