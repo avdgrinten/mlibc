@@ -1502,7 +1502,10 @@ Tcb *allocateTcb() {
 	tcb_ptr->stackCanary = __stack_chk_guard;
 	tcb_ptr->cancelBits = tcbCancelEnableBit;
 	tcb_ptr->didExit = 0;
-	tcb_ptr->isJoinable = 1;
+	tcb_ptr->joinState = tcbJoinable;
+	tcb_ptr->nextZombie = nullptr;
+	tcb_ptr->tidClearedOnExit = 0;
+	tcb_ptr->ownsStack = 0;
 	memset(&tcb_ptr->returnValue, 0, sizeof(tcb_ptr->returnValue));
 	tcb_ptr->cxaThreadExitHandlers = nullptr;
 	tcb_ptr->localKeys = frg::construct<frg::array<Tcb::LocalKey, PTHREAD_KEYS_MAX>>(getLdsoAllocator());
