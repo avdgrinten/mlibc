@@ -221,6 +221,9 @@ __attribute__ ((__noreturn__)) void thread_exit(thread_exit_return ret_val) {
 
 	self->returnValue = ret_val;
 
+	// No destructor can run anymore, so this thread does not allocate from here on.
+	park_thread_memory_pool();
+
 	__atomic_store_n(&self->didExit, 1, __ATOMIC_RELEASE);
 	sysdep<FutexWake>(&self->didExit, true);
 
