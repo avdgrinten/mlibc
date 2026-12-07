@@ -2,17 +2,27 @@
 #include <mlibc/lock.hpp>
 #include <stdbool.h>
 #include <stdint.h>
-
-namespace {
+#include <internal-config.h>
 
 constexpr size_t num_locks = 32;
 
-constinit FutexLock atomic_locks[num_locks];
+#if MLIBC_BUILDING_RTLD
+extern "C" {
+[[gnu::visibility("protected")]]
+constinit FutexLock __mlibc_atomic_locks[num_locks];
+} // extern "C"
+#elif MLIBC_RTLD_DSO_QWORD_ATOMICS && !MLIBC_STATIC_BUILD
+extern "C" FutexLock __mlibc_atomic_locks[num_locks];
+#else
+static constinit FutexLock __mlibc_atomic_locks[num_locks];
+#endif
+
+namespace {
 
 inline FutexLock &get_lock(const volatile void *ptr) {
 	// Mix the address: its low bits are zero for aligned objects and would collide.
 	auto hash = frg::mix_bits(reinterpret_cast<uintptr_t>(ptr));
-	return atomic_locks[hash & (num_locks - 1)];
+	return __mlibc_atomic_locks[hash & (num_locks - 1)];
 }
 
 // This is aligned to uint64_t's ABI alignment, hence we can dereference *ptr instead of memcpy()ing it.
