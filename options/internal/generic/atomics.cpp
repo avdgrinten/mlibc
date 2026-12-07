@@ -15,7 +15,7 @@ inline FutexLock &get_lock(const volatile void *ptr) {
 	return atomic_locks[hash & (num_locks - 1)];
 }
 
-// m68k aligns uint64_t to two bytes, hence we can dereference *ptr instead of memcpy()ing it.
+// This is aligned to uint64_t's ABI alignment, hence we can dereference *ptr instead of memcpy()ing it.
 using aliased_uint64_t [[gnu::may_alias]] = uint64_t;
 
 inline volatile aliased_uint64_t *access(volatile void *ptr) {

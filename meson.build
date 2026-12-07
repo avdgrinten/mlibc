@@ -243,6 +243,10 @@ if default_library_paths.length() == 0
 	endif
 endif
 
+lacks_qword_atomics = host_machine.cpu_family() in [
+	'm68k',
+]
+
 if get_option('mlibc_abi') == 'next'
 	mlibc_abi = 8
 else
@@ -523,10 +527,15 @@ internal_sources = [
 	'options/internal/gcc/guard-abi.cpp',
 	'options/internal/gcc-extra/cxxabi.cpp',
 	'options/internal' / host_machine.cpu_family() / 'assembly-asserts.cpp',
-	'options/internal' / host_machine.cpu_family() / 'atomics.cpp',
 	'options/internal' / host_machine.cpu_family() / 'setjmp.S',
 	'options/internal' / host_machine.cpu_family() / 'fenv.S',
 ]
+
+if lacks_qword_atomics
+	internal_sources += [
+		'options/internal/generic/atomics.cpp',
+	]
+endif
 
 if host_machine.cpu_family() == 'riscv64'
 	internal_sources += [
@@ -667,7 +676,7 @@ if not headers_only
 				'-fdata-sections',
 				'-DFREESTANDING_LGRT_ENABLE_FLOAT',
 				# mlibc provides the C library functions, and the libatomic routines that it
-				# needs in options/internal/<arch>/atomics.cpp.
+				# needs in options/internal/generic/atomics.cpp.
 				'-DFREESTANDING_LGRT_DISABLE_LIBC_FUNCS',
 				'-DFREESTANDING_LGRT_DISABLE_LIBATOMIC_FUNCS',
 			],
