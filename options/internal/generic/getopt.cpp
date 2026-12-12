@@ -253,7 +253,7 @@ int getopt_common_internal(int argc, char * const argv[], const char *optstring,
 			while(true) {
 				// in glibc, "-x" is not treated as an abbreviated long option if x is a short option.
 				if(mode == mlibc::GetoptMode::LongOnly && i == 1 && (arg[2] || !find_shortopt(arg[1]))) {
-					const char *lo_arg = &arg[1];
+					char *lo_arg = &arg[1];
 					auto s = strchr(lo_arg, '=');
 					size_t n = s ? (s - lo_arg) : strlen(lo_arg);
 
@@ -287,10 +287,8 @@ int getopt_common_internal(int argc, char * const argv[], const char *optstring,
 					if(opt[0] == 'W' && w_long_options) {
 						// The long option is either the rest of this argument or the next argument.
 						__optpos = 1;
-						const char *lo_arg = "";
-						if(arg[i + 1]) {
-							lo_arg = &arg[i + 1];
-						} else if(optind + 1 < argc && argv[optind + 1]) {
+						char *lo_arg = &arg[i + 1];
+						if(!*lo_arg && optind + 1 < argc && argv[optind + 1]) {
 							optind++;
 							lo_arg = argv[optind];
 						}
