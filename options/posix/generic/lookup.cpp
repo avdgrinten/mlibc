@@ -336,7 +336,6 @@ int lookup_addr_dns(frg::span<char> name, frg::array<uint8_t, 16> &addr, int fam
 	}
 
 	char response[256];
-	int num_ans = 0;
 	int fds_ready;
 	struct timespec start_time;
 
@@ -360,6 +359,10 @@ int lookup_addr_dns(frg::span<char> name, frg::array<uint8_t, 16> &addr, int fam
 		auto response_header = reinterpret_cast<struct dns_header*>(response);
 		if (response_header->identification != header.identification)
 			return -EAI_FAIL;
+
+		// The address has no name; this is not an error.
+		if ((ntohs(response_header->flags) & 0xF) == RETURN_NXDOMAIN)
+			return 0;
 
 		auto it = response + sizeof(struct dns_header);
 		for (int i = 0; i < ntohs(response_header->no_q); i++) {
@@ -395,11 +398,10 @@ int lookup_addr_dns(frg::span<char> name, frg::array<uint8_t, 16> &addr, int fam
 					it += rr_length;
 					break;
 			}
-			num_ans += ntohs(response_header->no_ans);
-
-			if (num_ans >= num_q)
-				break;
 		}
+
+		// The server answered, but without a PTR record.
+		return 0;
 	}
 
 	if (fds_ready == 0)
