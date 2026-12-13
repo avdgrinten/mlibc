@@ -125,6 +125,7 @@ rtld_deps += [ bragi_dep, hel_dep, proto_posix_dep ]
 libc_sources += files(
 	'generic/capability.cpp',
 	'generic/drm.cpp',
+	'generic/drm-virtgpu.cpp',
 	'generic/ensure.cpp',
 	'generic/entry.cpp',
 	'generic/file.cpp',
