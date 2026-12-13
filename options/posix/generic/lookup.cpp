@@ -4,6 +4,7 @@
 #include <mlibc/services.hpp>
 #include <bits/ensure.h>
 
+#include <array>
 #include <frg/string.hpp>
 #include <mlibc/allocator.hpp>
 #include <string.h>
@@ -241,8 +242,6 @@ int lookup_name_dns(struct lookup_result &buf, const char *name,
 }
 
 int lookup_addr_dns(frg::span<char> name, frg::array<uint8_t, 16> &addr, int family) {
-	frg::string<MemoryAllocator> request{getAllocator()};
-
 	int num_q = 1;
 	struct dns_header header;
 	header.identification = htons(123);
@@ -252,41 +251,54 @@ int lookup_addr_dns(frg::span<char> name, frg::array<uint8_t, 16> &addr, int fam
 	header.no_auths = htons(0);
 	header.no_additional = htons(0);
 
-	request.resize(sizeof(header));
-	memcpy(request.data(), &header, sizeof(header));
+	// The header, the longest reverse name (74 bytes, for IPv6) and the
+	// question type and class.
+	std::array<char, sizeof(struct dns_header) + 74 + 4> request;
+	size_t request_size = 0;
+	auto push = [&](frg::string_view data) {
+		__ensure(request_size + data.size() <= request.size());
+		memcpy(request.data() + request_size, data.data(), data.size());
+		request_size += data.size();
+	};
+	auto push_label = [&](frg::string_view label) {
+		char length = label.size();
+		push({&length, 1});
+		push(label);
+	};
 
-	char addr_str[64];
-	if(!inet_ntop(family, addr.data(), addr_str, sizeof(addr_str))) {
-		switch(errno) {
-			case EAFNOSUPPORT:
-				return -EAI_FAMILY;
-			case ENOSPC:
-				return -EAI_OVERFLOW;
-			default:
-				return -EAI_FAIL;
-		}
+	push({reinterpret_cast<const char *>(&header), sizeof(header)});
+
+	// The reverse name lists the address starting from its least significant
+	// part: octets for IPv4 (RFC 1035), nibbles for IPv6 (RFC 3596).
+	constexpr frg::string_view hex_digits{"0123456789abcdef"};
+	switch(family) {
+		case AF_INET:
+			for (int i = 3; i >= 0; i--) {
+				char digits[3];
+				size_t start = sizeof(digits);
+				unsigned int octet = addr[i];
+				do {
+					digits[--start] = '0' + octet % 10;
+					octet /= 10;
+				} while (octet);
+				push_label({digits + start, sizeof(digits) - start});
+			}
+			push_label("in-addr");
+			break;
+		case AF_INET6:
+			for (int i = 15; i >= 0; i--) {
+				push_label(hex_digits.sub_string(addr[i] & 0xF, 1));
+				push_label(hex_digits.sub_string(addr[i] >> 4, 1));
+			}
+			push_label("ip6");
+			break;
+		default:
+			return -EAI_FAMILY;
 	}
-	frg::string<MemoryAllocator> req_str{getAllocator(), addr_str};
-	req_str += ".in-addr.arpa";
-
-	frg::string_view req_view{req_str.data(), req_str.size()};
-	size_t ptr = 0;
-	do {
-		size_t next = req_view.find_first('.', ptr);
-		size_t length = next != (size_t)-1 ? next - ptr : req_view.size() - ptr;
-		frg::string_view substring = req_view.sub_string(ptr, length);
-		request += char(length);
-		request += substring;
-		ptr = next + 1;
-	} while(ptr != 0);
-
-	request += char(0);
-	// set question type to fetch PTR records
-	request += 0;
-	request += 12;
-	// set CLASS to IN
-	request += 0;
-	request += 1;
+	push_label("arpa");
+	// The empty root label ends the name; it is followed by QTYPE (PTR) and
+	// QCLASS (IN).
+	push({"\0\0\x0c\0\x01", 5});
 
 	mlibc::service_result serv_buf{getAllocator()};
 	int serv_count = mlibc::lookup_serv_by_name(serv_buf, "domain", IPPROTO_UDP, SOCK_DGRAM, 0);
@@ -315,10 +327,10 @@ int lookup_addr_dns(frg::span<char> name, frg::array<uint8_t, 16> &addr, int fam
 		close(fd);
 	}};
 
-	size_t sent = sendto(fd, request.data(), request.size(), 0,
+	size_t sent = sendto(fd, request.data(), request_size, 0,
 			(struct sockaddr*)&sin, sizeof(sin));
 
-	if (sent != request.size()) {
+	if (sent != request_size) {
 		mlibc::infoLogger() << "lookup_name_dns(): sendto() failed to send everything" << frg::endlog;
 		return -EAI_SYSTEM;
 	}
