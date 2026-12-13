@@ -491,6 +491,10 @@ int lookup_addr_hosts(frg::span<char> name, frg::array<uint8_t, 16> &addr, int f
 		}
 	}
 
+	frg::scope_exit close_file{[&] {
+		fclose(file);
+	}};
+
 	// Buffer to hold ASCII version of address
 	char addr_str[64];
 	if(!inet_ntop(family, addr.data(), addr_str, sizeof(addr_str))) {
