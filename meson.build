@@ -243,6 +243,10 @@ if default_library_paths.length() == 0
 	endif
 endif
 
+lacks_qword_atomics = host_machine.cpu_family() in [
+	'm68k',
+]
+
 if get_option('mlibc_abi') == 'next'
 	mlibc_abi = 8
 else
@@ -369,6 +373,7 @@ linux_signalfd_option = sysdep_supported_options.get('linux-signalfd', linux_opt
 linux_eventfd_option = sysdep_supported_options.get('linux-eventfd', linux_option)
 linux_reboot_option = sysdep_supported_options.get('linux-reboot', linux_option)
 linux_wrappers_option = linux_option and sysdep_supported_options.get('linux_wrappers', false)
+rtld_dso_qword_atomics = lacks_qword_atomics and sysdep_supported_options.get('rtld_dso_qword_atomics', false)
 
 mlibc_conf.set('__MLIBC_ABI', mlibc_abi)
 mlibc_conf.set10('__MLIBC_POSIX_OPTION', posix_option)
@@ -383,6 +388,7 @@ mlibc_conf.set10('__MLIBC_LINUX_EVENTFD_OPTION', linux_eventfd_option)
 mlibc_conf.set10('__MLIBC_LINUX_REBOOT_OPTION', linux_reboot_option)
 mlibc_conf.set10('__MLIBC_LINUX_WRAPPERS_OPTION', linux_wrappers_option)
 mlibc_conf.set10('__MLIBC_SYSDEP_HAS_BITS_SYSCALL_H', provides_bits_syscall_h)
+internal_conf.set10('MLIBC_RTLD_DSO_QWORD_ATOMICS', rtld_dso_qword_atomics)
 
 rtld_include_dirs += include_directories('options/ansi/include')
 libc_include_dirs += include_directories('options/ansi/include')
@@ -523,10 +529,15 @@ internal_sources = [
 	'options/internal/gcc/guard-abi.cpp',
 	'options/internal/gcc-extra/cxxabi.cpp',
 	'options/internal' / host_machine.cpu_family() / 'assembly-asserts.cpp',
-	'options/internal' / host_machine.cpu_family() / 'atomics.cpp',
 	'options/internal' / host_machine.cpu_family() / 'setjmp.S',
 	'options/internal' / host_machine.cpu_family() / 'fenv.S',
 ]
+
+if lacks_qword_atomics
+	internal_sources += [
+		'options/internal/generic/atomics.cpp',
+	]
+endif
 
 if host_machine.cpu_family() == 'riscv64'
 	internal_sources += [
@@ -598,6 +609,12 @@ rtld_sources += [
 	'options/rtld' / host_machine.cpu_family() / 'runtime.S'
 ]
 
+if rtld_dso_qword_atomics
+	rtld_dso_sources += [
+		'options/internal/generic/atomics.cpp',
+	]
+endif
+
 rtld_dso_sources += ['options/rtld' / host_machine.cpu_family() / 'entry.S']
 
 static_cpp_args = []
@@ -668,7 +685,7 @@ if not headers_only
 				'-fdata-sections',
 				'-DFREESTANDING_LGRT_ENABLE_FLOAT',
 				# mlibc provides the C library functions, and the libatomic routines that it
-				# needs in options/internal/<arch>/atomics.cpp.
+				# needs in options/internal/generic/atomics.cpp.
 				'-DFREESTANDING_LGRT_DISABLE_LIBC_FUNCS',
 				'-DFREESTANDING_LGRT_DISABLE_LIBATOMIC_FUNCS',
 			],
