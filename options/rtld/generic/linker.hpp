@@ -42,6 +42,22 @@ uint32_t elf64Hash(frg::string_view string);
 uint32_t gnuHash(frg::string_view string);
 
 // --------------------------------------------------------
+// Helpers
+// --------------------------------------------------------
+
+template <typename T>
+[[gnu::always_inline]] inline T loadUnaligned(const void *p) {
+	using Unaligned [[gnu::aligned(1), gnu::may_alias]] = T;
+	return *reinterpret_cast<const Unaligned *>(p);
+}
+
+template <typename T>
+[[gnu::always_inline]] inline void storeUnaligned(void *p, T value) {
+	using Unaligned [[gnu::aligned(1), gnu::may_alias]] = T;
+	*reinterpret_cast<Unaligned *>(p) = value;
+}
+
+// --------------------------------------------------------
 // ObjectRepository
 // --------------------------------------------------------
 
@@ -303,10 +319,8 @@ struct Relocation {
 		switch(type_) {
 			case Addend::Explicit:
 				return addend_;
-			case Addend::Implicit: {
-				auto ptr = reinterpret_cast<elf_addr *>(object_->baseAddress + offset_);
-				return *ptr;
-			}
+			case Addend::Implicit:
+				return loadUnaligned<elf_addr>(destination());
 		}
 		__builtin_unreachable();
 	}
@@ -326,8 +340,7 @@ struct Relocation {
 	}
 
 	void relocate(elf_addr addr) {
-		auto ptr = destination();
-		memcpy(ptr, &addr, sizeof(addr));
+		storeUnaligned(destination(), addr);
 	}
 
 private:
