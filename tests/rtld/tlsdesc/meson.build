@@ -4,7 +4,7 @@ tls_flags_native = []
 if host_machine.cpu_family() in ['x86', 'x86_64']
 	tls_flags = ['-mtls-dialect=gnu2']
 	tls_flags_native = tls_flags
-elif host_machine.cpu_family() in ['aarch64']
+elif host_machine.cpu_family() in ['aarch64', 'riscv64', 'loongarch64']
 	if meson.get_compiler('c', native: false).has_argument('-mtls-dialect=gnu2')
 		tls_flags = ['-mtls-dialect=gnu2']
 	else

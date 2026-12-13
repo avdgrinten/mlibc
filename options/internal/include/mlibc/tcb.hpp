@@ -206,6 +206,8 @@ static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) - tlsOffsetFromTp == 72);
 // sysdeps/linux/riscv64/cp_syscall.S needs to be updated whenever
 // the struct is expanded.
 static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) == 88);
+// options/rtld/riscv64/runtime.S uses the offset of dtvPointers.
+static_assert(sizeof(Tcb) - offsetof(Tcb, dtvPointers) == 112);
 #elif defined (__m68k__)
 // The thread pointer on m68k points to 0x7000 bytes *after* the end of the
 // TCB, so similarly to as on RISC-V, we need to keep the value in
@@ -213,6 +215,8 @@ static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) == 88);
 static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) == 0x2C);
 #elif defined(__loongarch64)
 static_assert(sizeof(Tcb) - offsetof(Tcb, cancelBits) == 88);
+// options/rtld/loongarch64/runtime.S uses the offset of dtvPointers.
+static_assert(sizeof(Tcb) - offsetof(Tcb, dtvPointers) == 112);
 #else
 #error "Missing architecture specific code."
 #endif
