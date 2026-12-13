@@ -27,6 +27,23 @@ int main() {
 				sizeof(host), NULL, 0, 0));
 	assert(!strcmp(host, "dns.google"));
 
+	struct sockaddr_in6 google6;
+	memset(&google6, 0, sizeof(google6));
+	google6.sin6_family = AF_INET6;
+	assert(inet_pton(AF_INET6, "2001:4860:4860::8888", &google6.sin6_addr));
+
+	char host6_name[INET6_ADDRSTRLEN];
+	assert(!getnameinfo(
+	    (struct sockaddr *)&google6,
+	    sizeof(google6),
+	    host6_name,
+	    sizeof(host6_name),
+	    NULL,
+	    0,
+	    NI_NAMEREQD
+	));
+	assert(!strcmp(host6_name, "dns.google"));
+
 	char service[64];
 	addr.sin_port = htons(53);
 	assert(!getnameinfo((struct sockaddr*)&addr, sizeof(addr), host,
