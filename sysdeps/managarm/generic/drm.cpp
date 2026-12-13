@@ -808,7 +808,8 @@ int ioctl_drm(int fd, unsigned long request, void *arg, int *result, HelHandle h
 
 			managarm::fs::DrmIoctlMapDumbReply<SysdepsAllocator> resp(getSysdepsAllocator());
 			resp.ParseFromArray(recv_resp.data(), recv_resp.length());
-			__ensure(resp.error() == managarm::fs::Errors::SUCCESS);
+			if (resp.error() != managarm::fs::Errors::SUCCESS)
+				return resp.error() | toErrno;
 
 			param->offset = resp.offset();
 
