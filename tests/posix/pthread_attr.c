@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <signal.h>
+#include <unistd.h>
 
 static void test_detachstate() {
 	pthread_attr_t attr;
@@ -58,6 +59,34 @@ static void test_guardsize() {
 	size_t guardsize;
 	assert(!pthread_attr_getguardsize(&attr, &guardsize));
 	assert(!guardsize);
+	ret = pthread_attr_destroy(&attr);
+	assert(!ret);
+}
+
+static void *guardsize_worker(void *arg) {
+	return arg;
+}
+
+static void test_unaligned_guardsize() {
+	pthread_attr_t attr;
+	int ret = pthread_attr_init(&attr);
+	assert(!ret);
+
+	size_t requested = sysconf(_SC_PAGESIZE) + 1;
+	ret = pthread_attr_setguardsize(&attr, requested);
+	assert(!ret);
+
+	pthread_t thread;
+	ret = pthread_create(&thread, &attr, guardsize_worker, NULL);
+	assert(!ret);
+	ret = pthread_join(thread, NULL);
+	assert(!ret);
+
+	size_t guardsize;
+	ret = pthread_attr_getguardsize(&attr, &guardsize);
+	assert(!ret);
+	assert(guardsize == requested);
+
 	ret = pthread_attr_destroy(&attr);
 	assert(!ret);
 }
@@ -203,6 +232,7 @@ int main() {
 	test_detachstate();
 	test_stacksize();
 	test_guardsize();
+	test_unaligned_guardsize();
 	test_scope();
 	test_inheritsched();
 	test_schedparam();
