@@ -1743,7 +1743,10 @@ int Sysdeps<BeforeCancellableSyscall>::operator()(ucontext_t *uct) {
 #else
 #error "Missing architecture specific code."
 #endif
-	if (pc < __mlibc_syscall_begin || pc > __mlibc_syscall_end)
+	// A PC at __mlibc_syscall_end means that the syscall has already returned and may have had
+	// side effects, so we must not act on the cancellation here. If it returned EINTR instead,
+	// do_cp_syscall() will act on the cancellation once we return from the signal handler.
+	if (pc < __mlibc_syscall_begin || pc >= __mlibc_syscall_end)
 		return 0;
 	return 1;
 }

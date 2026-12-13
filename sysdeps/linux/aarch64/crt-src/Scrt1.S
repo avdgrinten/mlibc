@@ -1,11 +1,13 @@
+#include "mlibc-asm/helpers.h"
+
 .section .text
-.global _start
-_start:
+PROC_START(_start)
+	.cfi_undefined x30
 	mov x0, sp
 	adr x1, main
 
 	bl __mlibc_entry
 	brk #0
+PROC_END(_start)
 
-.section .note.GNU-stack,"",%progbits
-
+GNU_STACK_NOTE()

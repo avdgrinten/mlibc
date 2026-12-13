@@ -13,11 +13,18 @@ PROC_START(__mlibc_spawn_thread)
 	syscall
 	test %eax, %eax
 	jnz 1f
+
+	/* Child: we are on the new thread's stack, there is no caller to unwind to. */
+	.cfi_remember_state
+	.cfi_undefined rip
 	xor %ebp, %ebp
+	.cfi_undefined rbp
 	pop %rdi
 	pop %rsi
 	call __mlibc_enter_thread
 	hlt
+
+	.cfi_restore_state
 1:
 	ret
 PROC_END(__mlibc_spawn_thread)

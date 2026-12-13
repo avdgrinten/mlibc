@@ -1,15 +1,17 @@
-.section .text
-.global _start
+#include "mlibc-asm/helpers.h"
 
-.type _start, %function
+.section .text
+
 .type main, %function
 .type __mlibc_entry, %function
 
-_start:
+PROC_START(_start)
+	.cfi_undefined 24 /* return address */
 	suba.l %fp, %fp
 	move.l %sp, %d0
 	move.l #main, -(%sp)
 	move.l %d0, -(%sp)
 	jsr __mlibc_entry
+PROC_END(_start)
 
-.section .note.GNU-stack,"",%progbits
+GNU_STACK_NOTE()

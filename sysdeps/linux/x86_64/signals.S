@@ -4,6 +4,11 @@
 #include "syscallnos.h"
 
 .section .text
+
+// Unwinders look up the caller's FDE at (return address - 1), so the restorer
+// is preceded by a nop that is covered by its signal frame FDE.
+// The instruction sequence must not change, as some unwinders also
+// pattern-match it to detect signal frames.
 .cfi_startproc
 .cfi_signal_frame
 	cfi_set_cfa_to_ptr_with_offset DWARF_REG_RSP, UCONTEXT_OFFSET_RSP
@@ -31,6 +36,7 @@ PROC_ALIAS(__mlibc_signal_restore, __mlibc_signal_restore_rt)
 	syscall
 	ud2
 PROC_END(__mlibc_signal_restore)
+PROC_END_NOCFI(__mlibc_signal_restore_rt)
 
 GNU_STACK_NOTE()
 

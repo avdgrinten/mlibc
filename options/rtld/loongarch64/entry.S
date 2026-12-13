@@ -1,6 +1,7 @@
 #include "mlibc-asm/helpers.h"
 
 PROC_START(_start)
+.cfi_undefined 1 // $ra
 	pcaddu18i $ra, %call36(relocateSelf)
 	jirl $ra, $ra, 0
 
