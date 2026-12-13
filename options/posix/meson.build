@@ -62,6 +62,7 @@ libc_sources += files(
 	'generic/monetary.cpp',
 	'generic/aio.cpp',
 	'generic/sys-types.cpp',
+    'generic/nl_types.cpp',
 )
 
 if not headers_only
