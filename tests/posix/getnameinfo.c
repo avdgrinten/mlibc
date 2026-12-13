@@ -20,6 +20,30 @@ int main() {
 				sizeof(host), NULL, 0, 0));
 	assert(!strcmp(host, "dns.google"));
 
+	// Unlike 8.8.8.8, this address changes when its octets are reversed.
+	assert(inet_pton(AF_INET, "8.8.4.4", &addr.sin_addr));
+
+	assert(!getnameinfo((struct sockaddr*)&addr, sizeof(addr), host,
+				sizeof(host), NULL, 0, 0));
+	assert(!strcmp(host, "dns.google"));
+
+	struct sockaddr_in6 google6;
+	memset(&google6, 0, sizeof(google6));
+	google6.sin6_family = AF_INET6;
+	assert(inet_pton(AF_INET6, "2001:4860:4860::8888", &google6.sin6_addr));
+
+	char host6_name[INET6_ADDRSTRLEN];
+	assert(!getnameinfo(
+	    (struct sockaddr *)&google6,
+	    sizeof(google6),
+	    host6_name,
+	    sizeof(host6_name),
+	    NULL,
+	    0,
+	    NI_NAMEREQD
+	));
+	assert(!strcmp(host6_name, "dns.google"));
+
 	char service[64];
 	addr.sin_port = htons(53);
 	assert(!getnameinfo((struct sockaddr*)&addr, sizeof(addr), host,
@@ -53,6 +77,40 @@ int main() {
 	));
 	assert(!strcmp("0.0.0.0", host));
 	assert(!strcmp("1337", service));
+
+	// An address that resolves to no name is reported in its numeric form
+	// rather than as an error. Only NI_NAMEREQD makes that a failure.
+	// 192.0.2.0/24 is reserved for documentation and has no reverse record.
+	struct sockaddr_in unresolvable;
+	memset(&unresolvable, 0, sizeof(unresolvable));
+	unresolvable.sin_family = AF_INET;
+	assert(inet_pton(AF_INET, "192.0.2.1", &unresolvable.sin_addr));
+
+	assert(!getnameinfo((struct sockaddr *)&unresolvable, sizeof(unresolvable),
+				host, sizeof(host), NULL, 0, 0));
+	assert(!strcmp("192.0.2.1", host));
+
+	assert(getnameinfo((struct sockaddr *)&unresolvable, sizeof(unresolvable),
+				host, sizeof(host), NULL, 0, NI_NAMEREQD) == EAI_NONAME);
+
+	// The same for an IPv4-mapped address
+	struct sockaddr_in6 mapped;
+	memset(&mapped, 0, sizeof(mapped));
+	mapped.sin6_family = AF_INET6;
+	mapped.sin6_port = htons(443);
+	mapped.sin6_addr.s6_addr[10] = 0xFF;
+	mapped.sin6_addr.s6_addr[11] = 0xFF;
+	mapped.sin6_addr.s6_addr[12] = 127;
+	mapped.sin6_addr.s6_addr[15] = 1;
+
+	char host6[NI_MAXHOST];
+	assert(!getnameinfo((struct sockaddr *)&mapped, sizeof(mapped), host6,
+				sizeof(host6), NULL, 0, NI_NUMERICHOST));
+	assert(!strcmp("::ffff:127.0.0.1", host6));
+
+	// Whether this one resolves depends on the host, but it has to succeed.
+	assert(!getnameinfo((struct sockaddr *)&mapped, sizeof(mapped), host6,
+				sizeof(host6), NULL, 0, 0));
 
 	return 0;
 }
