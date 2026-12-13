@@ -20,6 +20,13 @@ int main() {
 				sizeof(host), NULL, 0, 0));
 	assert(!strcmp(host, "dns.google"));
 
+	// Unlike 8.8.8.8, this address changes when its octets are reversed.
+	assert(inet_pton(AF_INET, "8.8.4.4", &addr.sin_addr));
+
+	assert(!getnameinfo((struct sockaddr*)&addr, sizeof(addr), host,
+				sizeof(host), NULL, 0, 0));
+	assert(!strcmp(host, "dns.google"));
+
 	char service[64];
 	addr.sin_port = htons(53);
 	assert(!getnameinfo((struct sockaddr*)&addr, sizeof(addr), host,
