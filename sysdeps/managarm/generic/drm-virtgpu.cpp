@@ -17,8 +17,11 @@ namespace mlibc {
 
 namespace {
 
-// The virtgpu_drm.h of libdrm-headers predates some fields of the following structs.
-// These mirror the current Linux uAPI (which only ever appends fields).
+// The virtgpu_drm.h of libdrm-headers predates some fields of the following structs
+// (and some ioctls altogether). These mirror the current Linux uAPI (which only ever appends fields).
+
+constexpr unsigned int virtgpuResourceCreateBlob = 0x0a;
+constexpr unsigned int virtgpuContextInit = 0x0b;
 
 struct VirtgpuResourceInfo {
 	uint32_t bo_handle;
@@ -40,6 +43,29 @@ struct VirtgpuExecbuffer {
 	uint32_t num_out_syncobjs;
 	uint64_t in_syncobjs;
 	uint64_t out_syncobjs;
+};
+
+struct VirtgpuResourceCreateBlob {
+	uint32_t blob_mem;
+	uint32_t blob_flags;
+	uint32_t bo_handle;
+	uint32_t res_handle;
+	uint64_t size;
+	uint32_t pad;
+	uint32_t cmd_size;
+	uint64_t cmd;
+	uint64_t blob_id;
+};
+
+struct VirtgpuContextSetParam {
+	uint64_t param;
+	uint64_t value;
+};
+
+struct VirtgpuContextInit {
+	uint32_t num_params;
+	uint32_t pad;
+	uint64_t ctx_set_params;
 };
 
 // Layout of both drm_virtgpu_3d_transfer_to_host and drm_virtgpu_3d_transfer_from_host.
@@ -92,6 +118,36 @@ frg::expected<int, helix::UniqueDescriptor> exchangeRequest(
 
 	resp.ParseFromArray(recv_resp.data(), recv_resp.length());
 	return offer.descriptor();
+}
+
+// Like exchangeRequest(), but sends a buffer after the request.
+template <typename Request, typename Reply>
+int exchangeRequestWithBuffer(
+    HelHandle handle, Request &req, Reply &resp, const void *data, size_t size
+) CAP_REQUIRES(sysdepAllocatorCapability) {
+	managarm::fs::IoctlRequest<SysdepsAllocator> ioctl_req(getSysdepsAllocator());
+
+	auto [offer, send_ioctl_req, send_req, send_data, recv_resp] = exchangeMsgsSync(
+	    handle,
+	    helix_ng::offer(
+	        helix_ng::sendBragiHeadOnly(ioctl_req, getSysdepsAllocator()),
+	        helix_ng::sendBragiHeadOnly(req, getSysdepsAllocator()),
+	        helix_ng::sendBuffer(data, size),
+	        helix_ng::recvInline()
+	    )
+	);
+	HEL_CHECK(offer.error());
+	if (dismissed(send_ioctl_req, send_req, send_data, recv_resp))
+		return ENOTTY;
+	HEL_CHECK(send_ioctl_req.error());
+	HEL_CHECK(send_req.error());
+	// The server rejects buffers that it does not accept by receiving zero bytes.
+	if (send_data.error() != kHelErrBufferTooSmall)
+		HEL_CHECK(send_data.error());
+	HEL_CHECK(recv_resp.error());
+
+	resp.ParseFromArray(recv_resp.data(), recv_resp.length());
+	return 0;
 }
 
 } // namespace
@@ -318,6 +374,54 @@ int ioctl_drm_virtgpu(unsigned long request, void *arg, int *result, HelHandle h
 			*result = 0;
 			return 0;
 		}
+		case virtgpuResourceCreateBlob: {
+			auto param = loadArg<VirtgpuResourceCreateBlob>(request, arg);
+
+			managarm::fs::DrmVirtgpuResourceCreateBlobRequest<SysdepsAllocator> req(
+			    getSysdepsAllocator()
+			);
+			req.set_blob_mem(param.blob_mem);
+			req.set_blob_flags(param.blob_flags);
+			req.set_size(param.size);
+			req.set_cmd_size(param.cmd_size);
+			req.set_blob_id(param.blob_id);
+
+			managarm::fs::DrmVirtgpuResourceCreateBlobReply<SysdepsAllocator> resp(
+			    getSysdepsAllocator()
+			);
+			if (auto e = exchangeRequestWithBuffer(
+			        handle, req, resp, reinterpret_cast<void *>(param.cmd), param.cmd_size
+			    ))
+				return e;
+			if (resp.error() != managarm::fs::Errors::SUCCESS)
+				return resp.error() | toErrno;
+
+			param.bo_handle = resp.bo_handle();
+			param.res_handle = resp.res_handle();
+			storeArg(request, arg, param);
+			*result = 0;
+			return 0;
+		}
+		case virtgpuContextInit: {
+			auto param = loadArg<VirtgpuContextInit>(request, arg);
+
+			managarm::fs::DrmVirtgpuContextInitRequest<SysdepsAllocator> req(getSysdepsAllocator());
+			req.set_num_params(param.num_params);
+
+			managarm::fs::DrmVirtgpuContextInitReply<SysdepsAllocator> resp(getSysdepsAllocator());
+			if (auto e = exchangeRequestWithBuffer(
+			        handle,
+			        req,
+			        resp,
+			        reinterpret_cast<void *>(param.ctx_set_params),
+			        size_t{param.num_params} * sizeof(VirtgpuContextSetParam)
+			    ))
+				return e;
+			if (resp.error() != managarm::fs::Errors::SUCCESS)
+				return resp.error() | toErrno;
+			*result = 0;
+			return 0;
+		}
 		case DRM_VIRTGPU_WAIT: {
 			auto param = loadArg<drm_virtgpu_3d_wait>(request, arg);
 
@@ -335,7 +439,6 @@ int ioctl_drm_virtgpu(unsigned long request, void *arg, int *result, HelHandle h
 		}
 	}
 
-	// This includes RESOURCE_CREATE_BLOB and CONTEXT_INIT, which the driver does not advertise.
 	mlibc::infoLogger() << "mlibc: Unexpected virtgpu DRM ioctl with number: 0x"
 	                    << frg::hex_fmt(_IOC_NR(request))
 	                    << " (raw request: " << frg::hex_fmt(request) << ")" << frg::endlog;
