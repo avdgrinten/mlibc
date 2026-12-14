@@ -39,9 +39,14 @@ namespace mlibc {
 
 static constexpr bool logIoctls = false;
 
-int ioctl_drm(int fd, unsigned long request, void *arg, int *result, HelHandle handle) CAP_REQUIRES(
-    sysdepAllocatorCapability
-);
+int ioctl_drm(
+    int fd,
+    unsigned long request,
+    void *arg,
+    int *result,
+    HelHandle handle,
+    uint64_t fdPersonality
+) CAP_REQUIRES(sysdepAllocatorCapability);
 int ioctl_kvm(int fd, unsigned long request, void *arg, int *result, HelHandle handle) CAP_REQUIRES(
     sysdepAllocatorCapability
 );
@@ -55,12 +60,12 @@ int Sysdeps<Ioctl>::operator()(int fd, unsigned long request, void *arg, int *re
 		                    << " on fd " << fd << frg::endlog;
 
 	SignalGuard sguard;
-	auto handle = getHandleForFd(fd);
+	auto [handle, fdPersonality] = getDescriptorForFd(fd);
 	if (!handle)
 		return EBADF;
 
 	if (_IOC_TYPE(request) == 'd') {
-		return ioctl_drm(fd, request, arg, result, handle);
+		return ioctl_drm(fd, request, arg, result, handle, fdPersonality);
 	}
 
 	if (_IOC_TYPE(request) == KVMIO) {
