@@ -73,8 +73,12 @@ DIR *opendir(const char *path) {
 struct dirent *readdir(DIR *dir) {
 	__ensure(dir->__ent_next <= dir->__ent_limit);
 	if(dir->__ent_next == dir->__ent_limit) {
-		if(int e = mlibc::sysdep_or_enosys<ReadEntries>(dir->__handle, dir->__ent_buffer, 2048, &dir->__ent_limit); e)
-			__ensure(!"mlibc::sys_read_entries() failed");
+		if(int e = mlibc::sysdep_or_enosys<ReadEntries>(dir->__handle, dir->__ent_buffer, 2048, &dir->__ent_limit); e) {
+			dir->__ent_next = 0;
+			dir->__ent_limit = 0;
+			errno = e;
+			return nullptr;
+		}
 		dir->__ent_next = 0;
 		if(!dir->__ent_limit)
 			return nullptr;

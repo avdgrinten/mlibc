@@ -556,7 +556,9 @@ int Sysdeps<Fcntl>::operator()(int fd, int request, va_list args, int *result) {
 	}
 }
 
-int Sysdeps<OpenDir>::operator()(const char *path, int *handle) { return sysdep<Open>(path, 0, 0, handle); }
+int Sysdeps<OpenDir>::operator()(const char *path, int *handle) {
+	return sysdep<Open>(path, O_DIRECTORY | O_CLOEXEC, 0, handle);
+}
 
 int Sysdeps<ReadEntries>::operator()(int fd, void *buffer, size_t max_size, size_t *bytes_read) {
 	SignalGuard sguard;
