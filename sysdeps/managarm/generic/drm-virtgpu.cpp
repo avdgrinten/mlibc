@@ -224,9 +224,25 @@ int ioctl_drm_virtgpu(unsigned long request, void *arg, int *result, HelHandle h
 			req.set_num_in_syncobjs(param.num_in_syncobjs);
 			req.set_num_out_syncobjs(param.num_out_syncobjs);
 
+			// The server identifies the in-fence by the credentials of its fd.
+			HelHandle in_fence_handle = kHelThisThread;
+			if (param.flags & VIRTGPU_EXECBUF_FENCE_FD_IN) {
+				in_fence_handle = getHandleForFd(param.fence_fd);
+				if (!in_fence_handle)
+					return EINVAL;
+			}
+
 			managarm::fs::IoctlRequest<SysdepsAllocator> ioctl_req(getSysdepsAllocator());
 
-			auto [offer, send_ioctl_req, send_req, send_command, send_handles, recv_resp] =
+			// Our credentials let the server install the out-fence fd.
+			auto [offer,
+			      send_ioctl_req,
+			      send_req,
+			      send_command,
+			      send_handles,
+			      send_creds,
+			      send_in_fence_creds,
+			      recv_resp] =
 			    exchangeMsgsSync(
 			        handle,
 			        helix_ng::offer(
@@ -237,11 +253,21 @@ int ioctl_drm_virtgpu(unsigned long request, void *arg, int *result, HelHandle h
 			                reinterpret_cast<void *>(param.bo_handles),
 			                param.num_bo_handles * sizeof(uint32_t)
 			            ),
+			            helix_ng::imbueCredentials(),
+			            helix_ng::imbueCredentials(in_fence_handle),
 			            helix_ng::recvInline()
 			        )
 			    );
 			HEL_CHECK(offer.error());
-			if (dismissed(send_ioctl_req, send_req, send_command, send_handles, recv_resp))
+			if (dismissed(
+			        send_ioctl_req,
+			        send_req,
+			        send_command,
+			        send_handles,
+			        send_creds,
+			        send_in_fence_creds,
+			        recv_resp
+			    ))
 				return ENOTTY;
 			HEL_CHECK(send_ioctl_req.error());
 			HEL_CHECK(send_req.error());
@@ -250,12 +276,19 @@ int ioctl_drm_virtgpu(unsigned long request, void *arg, int *result, HelHandle h
 				HEL_CHECK(send_command.error());
 			if (send_handles.error() != kHelErrBufferTooSmall)
 				HEL_CHECK(send_handles.error());
+			HEL_CHECK(send_creds.error());
+			HEL_CHECK(send_in_fence_creds.error());
 			HEL_CHECK(recv_resp.error());
 
 			managarm::fs::DrmVirtgpuExecbufferReply<SysdepsAllocator> resp(getSysdepsAllocator());
 			resp.ParseFromArray(recv_resp.data(), recv_resp.length());
 			if (resp.error() != managarm::fs::Errors::SUCCESS)
 				return resp.error() | toErrno;
+
+			if (param.flags & VIRTGPU_EXECBUF_FENCE_FD_OUT) {
+				param.fence_fd = resp.fence_fd();
+				storeArg(request, arg, param);
+			}
 			*result = 0;
 			return 0;
 		}
