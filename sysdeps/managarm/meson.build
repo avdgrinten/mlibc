@@ -138,6 +138,7 @@ libc_sources += files(
 	'generic/sched.cpp',
 	'generic/signals.cpp',
 	'generic/socket.cpp',
+	'generic/sync-file.cpp',
 	'generic/time.cpp',
 	'generic/thread.cpp',
 )
