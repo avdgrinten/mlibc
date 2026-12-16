@@ -64,6 +64,7 @@ struct ManagarmSysdepTags :
 	Madvise,
 	GetAffinity,
 	Mount,
+	Umount2,
 	Swapon,
 	EpollCreate,
 	EpollCtl,
