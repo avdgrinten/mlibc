@@ -3,6 +3,7 @@ if not linux_wrappers_option
 endif
 
 libc_sources += files(
+	'generic/futex.cpp',
 	'generic/signals.cpp',
 )
 
